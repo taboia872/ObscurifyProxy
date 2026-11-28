@@ -1,0 +1,15 @@
+{
+  "name": "obscurify-proxy",
+  "version": "1.0.0",
+  "description": "Proxy OpenAI-compatible para o endpoint convidado (sem chave, sem saldo) do Obscurify.ai",
+  "type": "module",
+  "main": "server.mjs",
+  "bin": { "obscurify-proxy": "server.mjs" },
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node test/smoke.mjs"
+  },
+  "keywords": ["obscurify", "openai-compatible", "proxy", "deepseek", "termux", "android"],
+  "license": "MIT",
+  "engines": { "node": ">=18" }
+}

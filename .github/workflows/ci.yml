@@ -1,0 +1,31 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: sintaxe
+        run: |
+          node --check server.mjs
+          bash -n install.sh
+          bash -n obsproxy
+          bash -n watchdog.sh
+          bash -n test/smoke.sh
+      - name: smoke test (sobe o proxy e conversa com o Obscurify)
+        run: |
+          node server.mjs &
+          sleep 2
+          curl -sS --max-time 15 http://127.0.0.1:8898/v1/models | tee models.json
+          grep -q deepseek/deepseek-v4-flash models.json
+          curl -sS --max-time 120 http://127.0.0.1:8898/v1/chat/completions \
+            -H 'Content-Type: application/json' \
+            -d '{"model":"deepseek/deepseek-v4-flash","messages":[{"role":"user","content":"Reply exactly: ok"}]}'

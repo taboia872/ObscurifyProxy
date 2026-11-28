@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+# Obscurify Proxy — control script (start / stop / status / logs / test).
+#
+# Funciona no Termux puro e dentro do proot-distro: nao fixa caminho de
+# interpretador, usa o node e o curl que existem no PATH. O diretorio do
+# proxy e o proprio diretorio deste script.
+#
+#   ./obsproxy start     # sobe (com watchdog)
+#   ./obsproxy stop      # para
+#   ./obsproxy status    # esta no ar?
+#   ./obsproxy logs      # ultimas linhas do log
+#   ./obsproxy test      # teste rapido de ponta a ponta
+
+set -u
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PORT="${OBSPROXY_PORT:-8898}"
+LOG="$DIR/proxy.log"
+NODE_BIN="${OBSPROXY_NODE:-/data/data/com.termux/files/usr/bin/node}"
+CURL_BIN="${OBSPROXY_CURL:-/data/data/com.termux/files/usr/bin/curl}"
+
+alive() { "$CURL_BIN" -sS --max-time 5 -o /dev/null "http://127.0.0.1:$PORT/_status" 2>/dev/null; }
+
+# "pkill -f" casa o padrao contra o proprio shell: o colchete [s] impede
+# que o comando "pkill -f server.mjs" se mate.
+kill_match() { pkill -f "obscurify-proxy/[${1}]" 2>/dev/null; }
+
+case "${1:-start}" in
+  stop)
+    kill_match s; kill_match w
+    echo "proxy parado";;
+  status)
+    if alive; then echo "proxy NO AR (127.0.0.1:$PORT)"; else echo "proxy PARADO"; fi;;
+  logs)
+    tail -30 "$LOG" 2>/dev/null;;
+  test)
+    "$DIR/test/smoke.sh";;
+  start|*)
+    if alive; then echo "proxy ja esta no ar"; exit 0; fi
+    mkdir -p "$DIR"
+    setsid nohup "$DIR/watchdog.sh" >/dev/null 2>&1 &
+    disown 2>/dev/null
+    for _ in $(seq 1 20); do sleep 1; alive && break; done
+    alive && echo "proxy NO AR (127.0.0.1:$PORT)" || echo "FALHOU ao subir" ;;
+esac
