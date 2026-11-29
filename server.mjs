@@ -30,6 +30,10 @@ const GUEST_PATH = '/anon/chat/completions';
 // O convidado so pode usar este modelo; qualquer outro id vira este.
 const GUEST_MODEL = 'deepseek/deepseek-v4-flash';
 const GUEST_CONTEXT = 1048576;
+// Esforco de raciocinio quando o cliente nao diz nada. 'low' porque o
+// convidado corta a resposta em 2048 tokens (o raciocinio sai do mesmo
+// pote). Pode trocar por 'medium'/'high' com OBSC_REASONING_EFFORT.
+const DEFAULT_EFFORT = process.env.OBSC_REASONING_EFFORT || 'low';
 
 const CATALOG = {
   object: 'list',
@@ -99,6 +103,7 @@ const server = http.createServer(async (req, res) => {
       ok: true,
       upstream: UPSTREAM_HOST + GUEST_PATH,
       model: GUEST_MODEL,
+      reasoningEffort: DEFAULT_EFFORT,
       node: process.version,
       dir: HERE
     });
@@ -113,6 +118,23 @@ const server = http.createServer(async (req, res) => {
     // O convidado so tem um modelo: qualquer outro id vira o convidado.
     body.model = GUEST_MODEL;
     body.stream = true; // o app sempre espera streaming
+
+    // --- TRADUCAO DO PENSAMENTO (thinking) -------------------------------
+    // O endpoint convidado so devolve raciocinio quando recebe
+    // `reasoning_effort` (verificado: sem ele -> 0 frames; com 'low' -> o
+    // bloco `delta.reasoning` aparece). Os clientes falam o dialeto do
+    // llama.cpp (`chat_template_kwargs.enable_thinking`) ou nao dizem nada.
+    // Aqui traduzimos para o dialeto do Obscurify:
+    //     enable_thinking:false -> reasoning_effort 'none'
+    //     enable_thinking:true  -> reasoning_effort 'low'
+    //     ausente                -> reasoning_effort 'low' (com pensamento)
+    // Se o cliente ja mandou reasoning_effort, respeitamos.
+    if (!body.reasoning_effort) {
+      const ctk = body.chat_template_kwargs;
+      const thinkingOff = ctk && typeof ctk === 'object' && ctk.enable_thinking === false;
+      body.reasoning_effort = thinkingOff ? 'none' : DEFAULT_EFFORT;
+    }
+    delete body.chat_template_kwargs; // o convidado nao entende esse campo
     return forwardToUpstream(Buffer.from(JSON.stringify(body)), res);
   }
   sendJson(res, 404, { error: { message: 'rota nao suportada: ' + p } });

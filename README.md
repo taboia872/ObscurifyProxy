@@ -47,6 +47,32 @@ modelos** e um formato de resposta padronizado. É isso que este proxy faz.
 3. A resposta SSE volta **crua** — tokens e `tool_calls` no formato OpenAI
    original, sem tradução.
 
+### Pensamento (reasoning)
+
+O endpoint convidado só devolve raciocínio quando recebe `reasoning_effort`
+(sem ele: zero blocos de raciocínio; com `low`: o bloco `delta.reasoning`
+aparece). Mas cada cliente fala o seu dialeto — o llama.cpp usa
+`chat_template_kwargs.enable_thinking`, outros não mandam nada. O proxy
+traduz:
+
+| o cliente mandou | o Obscurify recebe |
+|---|---|
+| `chat_template_kwargs.enable_thinking: false` | `reasoning_effort: "none"` |
+| `chat_template_kwargs.enable_thinking: true` | `reasoning_effort: "low"` |
+| nada | `reasoning_effort: "low"` |
+| `reasoning_effort: "..."` | repassado como está |
+
+O padrão (`low`) sai do mesmo pote de 2048 tokens do convidado — use
+`medium`/`high` sabendo que a resposta final fica menor:
+
+```bash
+OBSC_REASONING_EFFORT=medium obsproxy start
+```
+
+No AndroidAssist basta ligar o **"Modo sem pensamento"** nas Configurações:
+ligado → `reasoning_effort=none` (sem raciocínio), desligado → o modelo
+pensa e o bloco aparece na conversa.
+
 ---
 
 ## Requisitos
